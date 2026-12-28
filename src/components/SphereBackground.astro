@@ -1,0 +1,137 @@
+---
+/**
+ * Sphere-style cosmic starfield + light particles + twinkling stars + meteors
+ */
+---
+
+<div class="sphere-sky" aria-hidden="true">
+  <div class="sphere-sky-light">
+    <div id="sphere-particles-1" class="sphere-particle-layer"></div>
+    <div id="sphere-particles-2" class="sphere-particle-layer"></div>
+    <div id="sphere-particles-3" class="sphere-particle-layer"></div>
+  </div>
+
+  <div class="sphere-sky-dark">
+    <div id="sphere-stars-1" class="sphere-star-layer"></div>
+    <div id="sphere-stars-2" class="sphere-star-layer"></div>
+    <div id="sphere-stars-3" class="sphere-star-layer"></div>
+  </div>
+
+  <div id="sphere-galaxy" class="sphere-galaxy">
+    <svg
+      id="sphere-twinkle-template"
+      class="sphere-twinkle-template"
+      width="149"
+      height="149"
+      viewBox="0 0 149 149"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <circle cx="74" cy="74" r="11" fill="white" />
+      <rect y="141.421" width="200" height="10" transform="rotate(-45 0 141.421)" fill="url(#sphere_twinkle_a)" />
+      <rect x="7.07107" width="200" height="10" transform="rotate(45 7.07107 0)" fill="url(#sphere_twinkle_b)" />
+      <defs>
+        <linearGradient id="sphere_twinkle_a" x1="0" y1="146.421" x2="200" y2="146.421" gradientUnits="userSpaceOnUse">
+          <stop stop-color="rgba(255,255,255,0)" />
+          <stop offset="0.445" stop-color="white" />
+          <stop offset="0.587" stop-color="white" />
+          <stop offset="1" stop-color="rgba(255,255,255,0)" />
+        </linearGradient>
+        <linearGradient id="sphere_twinkle_b" x1="7.07107" y1="5" x2="207.071" y2="5" gradientUnits="userSpaceOnUse">
+          <stop stop-color="rgba(255,255,255,0)" />
+          <stop offset="0.42" stop-color="white" />
+          <stop offset="0.555" stop-color="white" />
+          <stop offset="1" stop-color="rgba(255,255,255,0)" />
+        </linearGradient>
+      </defs>
+    </svg>
+
+    <div id="sphere-meteors" class="sphere-meteors">
+      <div class="sphere-shower ur"></div>
+      <div class="sphere-shower dr"></div>
+      <div class="sphere-shower dl"></div>
+      <div class="sphere-shower ul"></div>
+    </div>
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rand = (max) => Math.floor(Math.random() * max);
+
+    function makeShadows(count, color) {
+      const parts = [];
+      for (let i = 0; i < count; i++) {
+        parts.push(`${rand(2560)}px ${rand(2560)}px ${color}`);
+      }
+      return parts.join(', ');
+    }
+
+    function initField() {
+      const p1 = document.getElementById('sphere-particles-1');
+      const p2 = document.getElementById('sphere-particles-2');
+      const p3 = document.getElementById('sphere-particles-3');
+      if (p1) {
+        p1.style.cssText = `width:1px;height:1px;border-radius:50%;box-shadow:${makeShadows(650, 'rgba(0,0,0,0.45)')};${reduced ? '' : 'animation:sphereParticleDrift 65s linear infinite;'}`;
+      }
+      if (p2) {
+        p2.style.cssText = `width:1.5px;height:1.5px;border-radius:50%;box-shadow:${makeShadows(320, 'rgba(0,0,0,0.35)')};${reduced ? '' : 'animation:sphereParticleDrift 110s linear infinite;'}`;
+      }
+      if (p3) {
+        p3.style.cssText = `width:2px;height:2px;border-radius:50%;box-shadow:${makeShadows(150, 'rgba(0,0,0,0.28)')};${reduced ? '' : 'animation:sphereParticleDrift 160s linear infinite;'}`;
+      }
+
+      const s1 = document.getElementById('sphere-stars-1');
+      const s2 = document.getElementById('sphere-stars-2');
+      const s3 = document.getElementById('sphere-stars-3');
+      if (s1) {
+        s1.style.cssText = `width:1px;height:1px;border-radius:50%;box-shadow:${makeShadows(850, 'rgba(255,255,255,0.85)')};`;
+      }
+      if (s2) {
+        s2.style.cssText = `width:1.5px;height:1.5px;border-radius:50%;box-shadow:${makeShadows(420, 'rgba(255,255,255,0.75)')};`;
+      }
+      if (s3) {
+        s3.style.cssText = `width:2px;height:2px;border-radius:50%;box-shadow:${makeShadows(180, 'rgba(255,255,255,0.68)')};`;
+      }
+    }
+
+    initField();
+    if (reduced) return;
+
+    function spawnTwinkle() {
+      if (document.documentElement.dataset.theme !== 'dark') return;
+      const tpl = document.getElementById('sphere-twinkle-template');
+      const galaxy = document.getElementById('sphere-galaxy');
+      if (!tpl || !galaxy) return;
+      const star = tpl.cloneNode(true);
+      star.removeAttribute('id');
+      star.classList.remove('sphere-twinkle-template');
+      star.classList.add('sphere-twinkle-star');
+      const size = window.innerWidth < 768 ? 8 + rand(9) : 14 + rand(16);
+      star.style.left = `${rand(window.innerWidth)}px`;
+      star.style.top = `${rand(Math.max(120, Math.floor(window.innerHeight * 0.42)))}px`;
+      star.style.width = `${size}px`;
+      star.style.height = `${size}px`;
+      galaxy.appendChild(star);
+      setTimeout(() => star.remove(), 2500);
+    }
+
+    function spawnMeteor() {
+      if (document.documentElement.dataset.theme !== 'dark') return;
+      const showers = document.querySelectorAll('#sphere-meteors .sphere-shower');
+      if (!showers.length) return;
+      const meteor = document.createElement('div');
+      meteor.className = 'sphere-meteor';
+      meteor.style.left = `${rand(window.innerWidth)}px`;
+      meteor.style.top = `${rand(window.innerHeight)}px`;
+      showers[rand(showers.length)].appendChild(meteor);
+      setTimeout(() => meteor.remove(), 3500);
+    }
+
+    setTimeout(spawnTwinkle, 900);
+    setTimeout(spawnMeteor, 600);
+    setInterval(spawnTwinkle, 4200);
+    setInterval(spawnMeteor, 1900);
+  })();
+</script>

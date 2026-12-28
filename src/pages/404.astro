@@ -1,0 +1,18 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="页面未找到">
+  <section class="page-header" style="border-bottom: none;" data-pagefind-ignore>
+    <div>
+      <h1>404 · 页面未找到</h1>
+      <p>
+        可能是旧链接已迁移到新的 <code>/posts/slug/</code> 结构，可以返回首页或使用 Ctrl+K 搜索。
+      </p>
+      <div class="hero-actions" style="margin-top: 1.4rem;">
+        <a href="/" class="hero-primary-link">返回首页</a>
+        <a href="/archive/" class="hero-quiet-link">浏览全部归档</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

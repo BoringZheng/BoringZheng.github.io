@@ -1,0 +1,143 @@
+<div
+  class="search-backdrop"
+  id="search-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="search-dialog-title"
+  data-pagefind-ignore
+>
+  <div class="search-dialog">
+    <div class="search-dialog-head">
+      <strong id="search-dialog-title">全站搜索</strong>
+      <button type="button" class="icon-btn" id="close-search-btn" aria-label="关闭搜索">
+        ESC
+      </button>
+    </div>
+    <div class="search-dialog-body">
+      <div class="search-input-wrap">
+        <input
+          type="search"
+          id="search-input"
+          placeholder="输入关键词搜索标题、正文或标签…"
+          autocomplete="off"
+        />
+      </div>
+      <p class="search-status" id="search-status">输入关键词开始搜索（私密文章正文不会被索引）。</p>
+      <ul class="search-results" id="search-results"></ul>
+    </div>
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    const backdrop = document.getElementById('search-modal');
+    const openBtn = document.getElementById('open-search-btn');
+    const closeBtn = document.getElementById('close-search-btn');
+    const input = document.getElementById('search-input');
+    const status = document.getElementById('search-status');
+    const resultsList = document.getElementById('search-results');
+
+    if (!backdrop || !input || !status || !resultsList) return;
+
+    let pagefindPromise = null;
+    let debounceTimer = null;
+
+    async function loadPagefind() {
+      if (!pagefindPromise) {
+        const path = '/pagefind/pagefind.js';
+        pagefindPromise = import(/* @vite-ignore */ path)
+          .then(async (mod) => {
+            if (mod.init) await mod.init();
+            return mod;
+          })
+          .catch(() => null);
+      }
+      return pagefindPromise;
+    }
+
+    function openModal() {
+      backdrop.classList.add('open');
+      document.body.style.overflow = 'hidden';
+      setTimeout(() => input.focus(), 20);
+      loadPagefind();
+    }
+
+    function closeModal() {
+      backdrop.classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    openBtn?.addEventListener('click', openModal);
+    closeBtn?.addEventListener('click', closeModal);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (backdrop.classList.contains('open')) {
+          closeModal();
+        } else {
+          openModal();
+        }
+      } else if (e.key === 'Escape' && backdrop.classList.contains('open')) {
+        closeModal();
+      }
+    });
+
+    async function runSearch(query) {
+      const q = query.trim();
+      if (!q) {
+        resultsList.innerHTML = '';
+        status.textContent = '输入关键词开始搜索（私密文章正文不会被索引）。';
+        return;
+      }
+
+      const pf = await loadPagefind();
+      if (!pf) {
+        resultsList.innerHTML = '';
+        status.textContent = '当前为开发模式，尚未加载 Pagefind 索引。运行 npm run build && npm run preview 即可体验完整搜索。';
+        return;
+      }
+
+      status.textContent = '搜索中…';
+      const search = await pf.search(q);
+      const topResults = await Promise.all(search.results.slice(0, 12).map((r) => r.data()));
+
+      if (topResults.length === 0) {
+        resultsList.innerHTML = '';
+        status.textContent = `没有找到与 “${q}” 相关的结果。`;
+        return;
+      }
+
+      status.textContent = `找到 ${search.results.length} 条结果${search.results.length > 12 ? '（显示前 12 条）' : ''}：`;
+      resultsList.innerHTML = '';
+
+      for (const item of topResults) {
+        const li = document.createElement('li');
+        li.className = 'search-result-item';
+        const a = document.createElement('a');
+        a.href = item.url;
+
+        const titleEl = document.createElement('div');
+        titleEl.className = 'search-result-title';
+        titleEl.textContent = item.meta?.title || item.url;
+
+        const excerptEl = document.createElement('div');
+        excerptEl.className = 'search-result-excerpt';
+        excerptEl.innerHTML = item.excerpt || '';
+
+        a.appendChild(titleEl);
+        a.appendChild(excerptEl);
+        li.appendChild(a);
+        resultsList.appendChild(li);
+      }
+    }
+
+    input.addEventListener('input', (e) => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => runSearch(e.target.value), 160);
+    });
+  })();
+</script>

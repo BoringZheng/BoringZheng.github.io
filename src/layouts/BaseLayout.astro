@@ -1,0 +1,243 @@
+---
+import 'katex/dist/katex.min.css';
+import '../styles/theme.css';
+import '../styles/global.css';
+import { SITE } from '../site.config';
+import SearchModal from '../components/SearchModal.astro';
+import SphereBackground from '../components/SphereBackground.astro';
+
+interface Props {
+  title?: string;
+  description?: string;
+  canonicalPath?: string;
+  fullBleedTop?: boolean;
+}
+
+const {
+  title,
+  description = SITE.description,
+  canonicalPath = Astro.url.pathname,
+  fullBleedTop = false,
+} = Astro.props;
+
+const pageTitle = title ? `${title} · ${SITE.title}` : SITE.title;
+const canonicalUrl = new URL(canonicalPath, SITE.url).toString();
+const currentPath = Astro.url.pathname;
+
+function isNavActive(href: string): boolean {
+  if (href === '/') return currentPath === '/';
+  return currentPath === href || currentPath.startsWith(href);
+}
+---
+
+<!doctype html>
+<html lang={SITE.locale}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={`${SITE.title} RSS`}
+      href="/rss.xml"
+    />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonicalUrl} />
+    <script is:inline>
+      (() => {
+        const stored = localStorage.getItem('theme');
+        const theme = stored === 'light' || stored === 'dark' ? stored : 'dark';
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+  </head>
+  <body class:list={[{ 'is-home': fullBleedTop }]}>
+    <SphereBackground />
+
+    <header class:list={['site-header', { 'header-overlay': fullBleedTop }]} id="site-header" data-pagefind-ignore>
+      <div class="container header-inner">
+        <a href="/" class="brand">
+          <svg class="brand-orbit" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(-24 12 12)" />
+            <circle cx="17.8" cy="7.6" r="1.4" fill="currentColor" stroke="none" />
+          </svg>
+          <span>{SITE.title}</span>
+        </a>
+
+        <nav class="nav-links" aria-label="主导航">
+          {
+            SITE.nav.map((item) => (
+              <a
+                href={item.href}
+                class:list={['nav-link', { active: isNavActive(item.href) }]}
+              >
+                {item.label}
+              </a>
+            ))
+          }
+        </nav>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            class="icon-btn"
+            id="open-search-btn"
+            aria-label="搜索文章 (Ctrl+K)"
+            title="搜索文章 (Ctrl+K)"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <span class="search-label">搜索</span>
+            <span class="kbd">Ctrl K</span>
+          </button>
+
+          <a
+            href="/rss.xml"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="icon-btn icon-btn-square rss-btn"
+            aria-label="RSS 订阅"
+            title="RSS 订阅"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 11a9 9 0 0 1 9 9"></path>
+              <path d="M4 4a16 16 0 0 1 16 16"></path>
+              <circle cx="5" cy="19" r="1"></circle>
+            </svg>
+          </a>
+
+          <button
+            type="button"
+            class="icon-btn icon-btn-square"
+            id="theme-toggle-btn"
+            aria-label="切换明暗主题"
+            title="切换明暗主题"
+          >
+            <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="icon-btn icon-btn-square menu-toggle"
+            id="mobile-menu-btn"
+            aria-label="展开导航菜单"
+            aria-expanded="false"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" x2="20" y1="6" y2="6"></line>
+              <line x1="4" x2="20" y1="12" y2="12"></line>
+              <line x1="4" x2="20" y1="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <nav class="mobile-nav" id="mobile-nav" aria-label="移动端导航">
+        {
+          SITE.nav.map((item) => (
+            <a
+              href={item.href}
+              class:list={['nav-link', { active: isNavActive(item.href) }]}
+            >
+              {item.label}
+            </a>
+          ))
+        }
+      </nav>
+    </header>
+
+    <main class="site-main">
+      {
+        fullBleedTop ? (
+          <slot />
+        ) : (
+          <div class="container page-body">
+            <slot />
+          </div>
+        )
+      }
+    </main>
+
+    <footer class="site-footer" data-pagefind-ignore>
+      <div class="container footer-inner">
+        <span>© {new Date().getFullYear()} {SITE.author}</span>
+        <div class="footer-links">
+          <a href="/rss.xml">RSS</a>
+          <a href="/archive/">归档</a>
+          <a href={SITE.githubUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+      </div>
+    </footer>
+
+    <SearchModal />
+
+    <style>
+      :global(html[data-theme='dark']) .icon-sun {
+        display: block;
+      }
+      :global(html[data-theme='dark']) .icon-moon {
+        display: none;
+      }
+      :global(html[data-theme='light']) .icon-sun,
+      :global(html:not([data-theme])) .icon-sun {
+        display: none;
+      }
+      :global(html[data-theme='light']) .icon-moon,
+      :global(html:not([data-theme])) .icon-moon {
+        display: block;
+      }
+    </style>
+
+    <script is:inline>
+      (() => {
+        const header = document.getElementById('site-header');
+        const syncScroll = () => {
+          if (!header) return;
+          header.classList.toggle('scrolled', window.scrollY > 12);
+        };
+        syncScroll();
+        window.addEventListener('scroll', syncScroll, { passive: true });
+
+        const toggleBtn = document.getElementById('theme-toggle-btn');
+        if (toggleBtn) {
+          toggleBtn.addEventListener('click', () => {
+            const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+            const next = current === 'dark' ? 'light' : 'dark';
+            document.documentElement.dataset.theme = next;
+            localStorage.setItem('theme', next);
+            window.dispatchEvent(new CustomEvent('theme-change', { detail: { theme: next } }));
+          });
+        }
+
+        const menuBtn = document.getElementById('mobile-menu-btn');
+        const mobileNav = document.getElementById('mobile-nav');
+        if (menuBtn && mobileNav) {
+          menuBtn.addEventListener('click', () => {
+            const open = mobileNav.classList.toggle('open');
+            menuBtn.setAttribute('aria-expanded', String(open));
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

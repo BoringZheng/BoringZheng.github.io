@@ -1,0 +1,225 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import TableOfContents from '../../components/TableOfContents.astro';
+import PrivateGuard from '../../components/PrivateGuard.astro';
+import Giscus from '../../components/Giscus.astro';
+import {
+  estimateReadingStats,
+  formatDateTime,
+  formatShortDate,
+  getAllPosts,
+  getPostSlug,
+  getPostUrl,
+  getSectionLabel,
+  isGroupMeetingPost,
+  type PostEntry,
+} from '../../utils/posts';
+
+export async function getStaticPaths() {
+  const posts = await getAllPosts();
+  const meetingSeries = posts
+    .filter((p) => isGroupMeetingPost(p))
+    .slice()
+    .reverse();
+
+  return posts.map((post, index) => ({
+    params: { slug: getPostSlug(post) },
+    props: {
+      post,
+      prevPost: posts[index + 1] ?? null,
+      nextPost: posts[index - 1] ?? null,
+      meetingSeries: isGroupMeetingPost(post) ? meetingSeries : [],
+    },
+  }));
+}
+
+interface Props {
+  post: PostEntry;
+  prevPost: PostEntry | null;
+  nextPost: PostEntry | null;
+  meetingSeries: PostEntry[];
+}
+
+const { post, prevPost, nextPost, meetingSeries } = Astro.props;
+const { Content, headings } = await render(post);
+const stats = estimateReadingStats(post.body);
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const isPrivate = Boolean(post.data.isPrivate && post.data.passwordHash);
+const slug = getPostSlug(post);
+const sectionHref =
+  post.data.section === 'research'
+    ? '/research/'
+    : post.data.section === 'life'
+      ? '/life/'
+      : '/archive/';
+const currentSeriesIndex = meetingSeries.findIndex((item) => getPostSlug(item) === slug);
+---
+
+<BaseLayout
+  title={post.data.title}
+  description={post.data.description || post.data.title}
+  canonicalPath={getPostUrl(post)}
+>
+  <div class:list={['article-layout', { 'no-toc': tocHeadings.length === 0 }]}>
+    <article data-pagefind-body={isPrivate ? undefined : ''}>
+      <div class="article-breadcrumb" data-pagefind-ignore>
+        <a href="/">首页</a>
+        <span>/</span>
+        <a href={sectionHref}>{getSectionLabel(post.data.section)}</a>
+      </div>
+
+      <header class="article-header">
+        <h1 data-pagefind-meta="title">{post.data.title}</h1>
+
+        <div class="article-meta">
+          <time class="tabular" datetime={post.data.pubDate.toISOString()}>
+            {formatDateTime(post.data.pubDate)}
+          </time>
+          {isPrivate && <span class="badge badge-lock">私密文章</span>}
+          {
+            !isPrivate && (
+              <>
+                <span class="tabular">约 {stats.words} 字</span>
+                <span class="tabular">预计阅读 {stats.minutes} 分钟</span>
+              </>
+            )
+          }
+          {
+            meetingSeries.length > 0 && currentSeriesIndex >= 0 && (
+              <span class="badge badge-accent tabular">
+                组会连载 {currentSeriesIndex + 1} / {meetingSeries.length}
+              </span>
+            )
+          }
+        </div>
+
+        {
+          post.data.tags.length > 0 && (
+            <div class="post-card-tags">
+              {post.data.tags.map((tag) => (
+                <span class="tag-chip">{tag}</span>
+              ))}
+            </div>
+          )
+        }
+      </header>
+
+      {
+        isPrivate ? (
+          <PrivateGuard passwordHash={post.data.passwordHash!} slug={slug}>
+            <Content />
+          </PrivateGuard>
+        ) : (
+          <div class="prose">
+            <Content />
+          </div>
+        )
+      }
+
+      {
+        meetingSeries.length > 1 && (
+          <details class="article-series-box" data-pagefind-ignore>
+            <summary>
+              <strong>组会记录连载目录</strong>
+              <span class="tabular">
+                第 {currentSeriesIndex + 1} / {meetingSeries.length} 期（点击展开）
+              </span>
+            </summary>
+            <ol class="article-series-list">
+              {meetingSeries.map((item, idx) => {
+                const isCurrent = getPostSlug(item) === slug;
+                return (
+                  <li class="article-series-item">
+                    {isCurrent ? (
+                      <div class="current-series-item">
+                        <span class="tabular">{String(idx + 1).padStart(2, '0')}</span>
+                        <span>{item.data.title}</span>
+                        <span class="tabular">{formatShortDate(item.data.pubDate)}</span>
+                      </div>
+                    ) : (
+                      <a href={getPostUrl(item)}>
+                        <span class="series-idx tabular">{String(idx + 1).padStart(2, '0')}</span>
+                        <span>{item.data.title}</span>
+                        <span class="series-date tabular">{formatShortDate(item.data.pubDate)}</span>
+                      </a>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </details>
+        )
+      }
+
+      <nav class="post-nav" aria-label="上下篇文章" data-pagefind-ignore>
+        {
+          prevPost ? (
+            <a href={getPostUrl(prevPost)} class="post-nav-link">
+              <span class="post-nav-label">上一篇</span>
+              <span class="post-nav-title">{prevPost.data.title}</span>
+            </a>
+          ) : (
+            <div />
+          )
+        }
+        {
+          nextPost ? (
+            <a href={getPostUrl(nextPost)} class="post-nav-link next">
+              <span class="post-nav-label">下一篇</span>
+              <span class="post-nav-title">{nextPost.data.title}</span>
+            </a>
+          ) : (
+            <div />
+          )
+        }
+      </nav>
+
+      <Giscus />
+    </article>
+
+    <TableOfContents headings={headings} hiddenInitially={isPrivate} />
+  </div>
+
+  <script is:inline>
+    (() => {
+      const codeBlocks = document.querySelectorAll('.prose pre.astro-code');
+      for (const pre of codeBlocks) {
+        if (pre.parentElement?.classList.contains('code-wrapper')) continue;
+        const lang = pre.getAttribute('data-language') || 'text';
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'code-wrapper';
+
+        const toolbar = document.createElement('div');
+        toolbar.className = 'code-toolbar';
+
+        const langLabel = document.createElement('span');
+        langLabel.textContent = lang;
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'code-copy-btn';
+        copyBtn.textContent = '复制';
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(pre.innerText);
+            copyBtn.textContent = '已复制';
+            setTimeout(() => {
+              copyBtn.textContent = '复制';
+            }, 1500);
+          } catch {
+            copyBtn.textContent = '复制失败';
+          }
+        });
+
+        toolbar.appendChild(langLabel);
+        toolbar.appendChild(copyBtn);
+
+        pre.parentNode?.insertBefore(wrapper, pre);
+        wrapper.appendChild(toolbar);
+        wrapper.appendChild(pre);
+      }
+    })();
+  </script>
+</BaseLayout>

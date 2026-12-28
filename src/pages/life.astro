@@ -1,0 +1,122 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PostCard from '../components/PostCard.astro';
+import { SECTION_META } from '../site.config';
+import { extractCoverImage, getPostsBySection } from '../utils/posts';
+
+const posts = await getPostsBySection('life');
+const meta = SECTION_META.life;
+
+const tagCounts = new Map<string, number>();
+for (const post of posts) {
+  for (const tag of post.data.tags) {
+    tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  }
+}
+const tags = Array.from(tagCounts.entries()).sort((a, b) => b[1] - a[1]);
+const privateCount = posts.filter((p) => p.data.isPrivate).length;
+const photoPostCount = posts.filter((p) => Boolean(extractCoverImage(p))).length;
+---
+
+<BaseLayout title={meta.label} description={meta.description}>
+  <header class="section-banner section-banner-life" data-pagefind-ignore>
+    <div class="section-banner-grid" aria-hidden="true"></div>
+    <div class="section-banner-glow" aria-hidden="true"></div>
+    <div class="section-banner-content">
+      <div>
+        <h1>{meta.label}</h1>
+        <p>{meta.description}</p>
+      </div>
+      <div class="section-banner-stats tabular">
+        <div>
+          <strong>{posts.length}</strong>
+          <span>篇记录</span>
+        </div>
+        <div>
+          <strong>{photoPostCount}</strong>
+          <span>含摄影图集</span>
+        </div>
+        <div>
+          <strong>{privateCount}</strong>
+          <span>篇私密</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="list-toolbar" data-pagefind-ignore>
+    <div class="filter-bar" data-filter-bar>
+      <button type="button" class="filter-btn active" data-tag="all">
+        全部 ({posts.length})
+      </button>
+      {
+        tags.map(([tag, count]) => (
+          <button type="button" class="filter-btn" data-tag={tag}>
+            {tag} ({count})
+          </button>
+        ))
+      }
+    </div>
+
+    <div class="view-switch" role="group" aria-label="切换浏览视图" data-view-switch>
+      <button type="button" class="view-btn active" data-view="grid">卡片</button>
+      <button type="button" class="view-btn" data-view="list">紧凑</button>
+    </div>
+  </div>
+
+  <div class="story-grid" data-filter-list data-view-target data-pagefind-ignore>
+    {
+      posts.map((post, idx) => (
+        <PostCard
+          post={post}
+          variant={idx === 0 ? 'featured' : 'card'}
+        />
+      ))
+    }
+  </div>
+
+  <script is:inline>
+    (() => {
+      const bar = document.querySelector('[data-filter-bar]');
+      const list = document.querySelector('[data-filter-list]');
+      const switcher = document.querySelector('[data-view-switch]');
+
+      if (bar && list) {
+        bar.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-tag]');
+          if (!btn) return;
+          const selected = btn.getAttribute('data-tag');
+
+          for (const b of bar.querySelectorAll('button[data-tag]')) {
+            b.classList.toggle('active', b === btn);
+          }
+
+          let firstVisible = true;
+          for (const card of list.querySelectorAll('.post-card')) {
+            const cardTags = (card.getAttribute('data-tags') || '').split('|');
+            const show = selected === 'all' || cardTags.includes(selected);
+            card.style.display = show ? '' : 'none';
+            if (show) {
+              card.classList.toggle('story-card-featured', firstVisible);
+              firstVisible = false;
+            } else {
+              card.classList.remove('story-card-featured');
+            }
+          }
+        });
+      }
+
+      if (switcher && list) {
+        switcher.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-view]');
+          if (!btn) return;
+          const mode = btn.getAttribute('data-view');
+          for (const b of switcher.querySelectorAll('button[data-view]')) {
+            b.classList.toggle('active', b === btn);
+          }
+          list.classList.toggle('story-grid-compact', mode === 'list');
+        });
+      }
+    })();
+  </script>
+</BaseLayout>

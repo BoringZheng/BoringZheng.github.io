@@ -1,0 +1,218 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CardVisual from '../components/CardVisual.astro';
+import PostCard from '../components/PostCard.astro';
+import { PROJECTS, SITE } from '../site.config';
+import {
+  cleanPostDescription,
+  estimateReadingStats,
+  extractCoverImage,
+  formatDate,
+  formatMeetingSeriesTitle,
+  formatShortDate,
+  getAllPosts,
+  getCardVisualSeed,
+  getPostUrl,
+  getPostsBySection,
+  isGroupMeetingPost,
+} from '../utils/posts';
+
+const [allPosts, researchPosts, lifePosts] = await Promise.all([
+  getAllPosts(),
+  getPostsBySection('research'),
+  getPostsBySection('life'),
+]);
+
+const featuredResearch = researchPosts[0];
+const featuredStats = featuredResearch ? estimateReadingStats(featuredResearch.body) : null;
+const featuredVisual = featuredResearch ? getCardVisualSeed(featuredResearch) : null;
+const featuredCover = featuredResearch ? extractCoverImage(featuredResearch) : null;
+const featuredDesc = featuredResearch ? cleanPostDescription(featuredResearch) : '';
+
+const allMeetings = researchPosts.filter((post) => isGroupMeetingPost(post));
+const groupMeetings = allMeetings.slice(0, 8);
+const totalMeetings = allMeetings.length;
+
+const recentLife = lifePosts.slice(0, 4);
+const featuredProjects = PROJECTS.slice(0, 3);
+const statusLabel = {
+  active: '进行中',
+  research: '研究原型',
+  archived: '归档',
+} as const;
+---
+
+<BaseLayout fullBleedTop={true}>
+  <section class="sphere-hero" data-pagefind-ignore>
+    <div class="sphere-planet-wrap" aria-hidden="true">
+      <div class="sphere-crescent">
+        <div class="sphere-planet">
+          <div class="sphere-planet-blur"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sphere-hero-content">
+      <p class="sphere-hero-greet">Hello, I am ...</p>
+      <h1 class="sphere-hero-name">{SITE.title}</h1>
+      <p class="sphere-hero-sub">{SITE.subtitle}</p>
+      <div class="sphere-hero-cta">
+        <a href="/research/" class="sphere-btn-primary">进入研究博客</a>
+        <a href="/life/" class="sphere-btn-ghost">浏览生活日志</a>
+        <a href="/projects/" class="sphere-btn-ghost">查看项目</a>
+      </div>
+      <div class="sphere-hero-meta tabular">
+        <span><strong>{researchPosts.length}</strong> 篇研究</span>
+        <span class="sphere-dot" aria-hidden="true"></span>
+        <span><strong>{lifePosts.length}</strong> 篇生活</span>
+        <span class="sphere-dot" aria-hidden="true"></span>
+        <span><strong>{allPosts.length}</strong> 篇全部归档</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="sphere-content-surface">
+    <div class="container">
+      <section class="section-block sphere-about-block" data-pagefind-ignore>
+        <div class="sphere-about-card">
+          <div class="sphere-about-main">
+            <h2>关于这里</h2>
+            <p>{SITE.hero.bio}</p>
+          </div>
+          <div class="sphere-about-focus">
+            <span class="sphere-about-label">关注方向</span>
+            <div class="sphere-focus-chips">
+              {SITE.hero.focus.map((topic) => <span class="sphere-focus-chip">{topic}</span>)}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-block" data-pagefind-ignore>
+        <div class="section-header">
+          <h2>
+            研究进展
+            <span class="section-count tabular">{researchPosts.length} 篇</span>
+          </h2>
+          <a href="/research/" class="section-more">浏览全部研究</a>
+        </div>
+
+        <div class="research-showcase">
+          {
+            featuredResearch && featuredVisual && (
+              <a href={getPostUrl(featuredResearch)} class="featured-post">
+                <CardVisual
+                  pattern={featuredVisual.pattern}
+                  tone={featuredVisual.tone}
+                  coverUrl={featuredCover}
+                  label="最新研究"
+                  indexLabel={isGroupMeetingPost(featuredResearch) ? `#${String(totalMeetings).padStart(2, '0')}` : ''}
+                  compact={true}
+                />
+                <div class="featured-post-body">
+                  <div>
+                    <div class="featured-meta">
+                      <time datetime={featuredResearch.data.pubDate.toISOString()}>
+                        {formatDate(featuredResearch.data.pubDate)}
+                      </time>
+                      {featuredStats && <span>{featuredStats.minutes} 分钟阅读</span>}
+                    </div>
+                    <h3 class="featured-title">{featuredResearch.data.title}</h3>
+                    {featuredDesc && <p class="featured-desc">{featuredDesc}</p>}
+                  </div>
+                  <div class="featured-foot">
+                    <span class="tabular">
+                      {featuredStats ? `约 ${featuredStats.words} 字` : ''}
+                    </span>
+                    <span class="featured-read">阅读全文</span>
+                  </div>
+                </div>
+              </a>
+            )
+          }
+
+          <div class="series-panel">
+            <div class="series-head">
+              <h3>组会记录连载</h3>
+              <span class="tabular">共 {totalMeetings} 期</span>
+            </div>
+            <ol class="series-list">
+              {
+                groupMeetings.map((post, idx) => (
+                  <li>
+                    <a href={getPostUrl(post)} class="series-row">
+                      <span class="series-idx tabular">
+                        {String(totalMeetings - idx).padStart(2, '0')}
+                      </span>
+                      <span class="series-name">{formatMeetingSeriesTitle(post.data.title)}</span>
+                      <time class="series-date tabular" datetime={post.data.pubDate.toISOString()}>
+                        {formatShortDate(post.data.pubDate)}
+                      </time>
+                    </a>
+                  </li>
+                ))
+              }
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-block" data-pagefind-ignore>
+        <div class="section-header">
+          <h2>
+            生活与日志
+            <span class="section-count tabular">{lifePosts.length} 篇</span>
+          </h2>
+          <a href="/life/" class="section-more">浏览全部生活</a>
+        </div>
+        <div class="story-grid home-life-grid">
+          {recentLife.map((post) => <PostCard post={post} variant="card" />)}
+        </div>
+      </section>
+
+      <section class="section-block" data-pagefind-ignore>
+        <div class="section-header">
+          <h2>
+            项目
+            <span class="section-count tabular">{PROJECTS.length} 项</span>
+          </h2>
+          <a href="/projects/" class="section-more">全部项目</a>
+        </div>
+        <div class="projects-grid">
+          {
+            featuredProjects.map((project) => (
+              <article class="project-card">
+                <div class="project-card-top">
+                  <h3>{project.name}</h3>
+                  <span class="badge">{statusLabel[project.status]}</span>
+                </div>
+                <p class="project-tagline">{project.tagline}</p>
+                <p class="project-desc">{project.description}</p>
+                <div class="post-card-tags">
+                  {project.tags.map((tag) => (
+                    <span class="tag-chip">{tag}</span>
+                  ))}
+                </div>
+                <div class="project-footer">
+                  <span class="tabular">{project.year}</span>
+                  <div class="project-links">
+                    {project.repoUrl && (
+                      <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">
+                        源码
+                      </a>
+                    )}
+                    {project.demoUrl && (
+                      <a href={project.demoUrl} target="_blank" rel="noopener noreferrer">
+                        演示
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+</BaseLayout>

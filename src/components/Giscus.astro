@@ -1,0 +1,70 @@
+---
+import { SITE } from '../site.config';
+
+const { giscus } = SITE;
+const isConfigured = Boolean(giscus.enabled && giscus.repoId && giscus.categoryId);
+---
+
+<section class="comments-section" aria-label="评论区" data-pagefind-ignore>
+  <h2>评论</h2>
+  {
+    isConfigured ? (
+      <div
+        id="giscus-container"
+        data-repo={giscus.repo}
+        data-repo-id={giscus.repoId}
+        data-category={giscus.category}
+        data-category-id={giscus.categoryId}
+        data-mapping={giscus.mapping}
+        data-lang={giscus.lang}
+      />
+    ) : (
+      <div class="comments-placeholder">
+        Giscus 评论组件已接入。前往 GitHub 仓库 <code>{giscus.repo}</code> 的 Settings 开启
+        <strong>Discussions</strong>，安装 Giscus App 后，把获取到的 <code>repoId</code> 和
+        <code>categoryId</code> 填入 <code>src/site.config.ts</code> 即可启用评论。
+      </div>
+    )
+  }
+</section>
+
+{
+  isConfigured && (
+    <script is:inline>
+      (() => {
+        const container = document.getElementById('giscus-container');
+        if (!container) return;
+
+        function getGiscusTheme() {
+          return document.documentElement.dataset.theme === 'dark' ? 'dark_dimmed' : 'light';
+        }
+
+        const script = document.createElement('script');
+        script.src = 'https://giscus.app/client.js';
+        script.async = true;
+        script.crossOrigin = 'anonymous';
+        script.setAttribute('data-repo', container.dataset.repo || '');
+        script.setAttribute('data-repo-id', container.dataset.repoId || '');
+        script.setAttribute('data-category', container.dataset.category || 'Announcements');
+        script.setAttribute('data-category-id', container.dataset.categoryId || '');
+        script.setAttribute('data-mapping', container.dataset.mapping || 'pathname');
+        script.setAttribute('data-strict', '0');
+        script.setAttribute('data-reactions-enabled', '1');
+        script.setAttribute('data-emit-metadata', '0');
+        script.setAttribute('data-input-position', 'top');
+        script.setAttribute('data-theme', getGiscusTheme());
+        script.setAttribute('data-lang', container.dataset.lang || 'zh-CN');
+        container.appendChild(script);
+
+        window.addEventListener('theme-change', () => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe || !iframe.contentWindow) return;
+          iframe.contentWindow.postMessage(
+            { giscus: { setConfig: { theme: getGiscusTheme() } } },
+            'https://giscus.app'
+          );
+        });
+      })();
+    </script>
+  )
+}

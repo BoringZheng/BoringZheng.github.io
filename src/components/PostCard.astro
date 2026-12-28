@@ -1,0 +1,115 @@
+---
+import CardVisual from './CardVisual.astro';
+import {
+  cleanPostDescription,
+  estimateReadingStats,
+  extractCoverImage,
+  formatDate,
+  getCardVisualSeed,
+  getPostUrl,
+  getSectionLabel,
+  isGroupMeetingPost,
+  type PostEntry,
+} from '../utils/posts';
+
+interface Props {
+  post: PostEntry;
+  variant?: 'card' | 'featured' | 'row';
+  showSection?: boolean;
+  showDesc?: boolean;
+  indexLabel?: string;
+}
+
+const {
+  post,
+  variant = 'card',
+  showSection = false,
+  showDesc = true,
+  indexLabel = '',
+} = Astro.props;
+
+const url = getPostUrl(post);
+const tags = post.data.tags ?? [];
+const desc = cleanPostDescription(post);
+const stats = estimateReadingStats(post.body);
+const coverUrl = extractCoverImage(post);
+const visual = getCardVisualSeed(post);
+
+const visualLabel = post.data.isPrivate
+  ? '私密记录'
+  : isGroupMeetingPost(post)
+    ? '组会记录'
+    : tags[0] || getSectionLabel(post.data.section);
+---
+
+{
+  variant === 'row' ? (
+    <a href={url} class="post-row post-card" data-tags={tags.join('|')}>
+      <time class="post-row-date tabular" datetime={post.data.pubDate.toISOString()}>
+        {formatDate(post.data.pubDate)}
+      </time>
+
+      <div class="post-row-main">
+        <div class="post-row-title-line">
+          <h3 class="post-row-title">{post.data.title}</h3>
+          {showSection && <span class="badge badge-accent">{getSectionLabel(post.data.section)}</span>}
+          {post.data.isPrivate && <span class="badge badge-lock">私密</span>}
+        </div>
+        {showDesc && desc && <p class="post-row-desc">{desc}</p>}
+      </div>
+
+      {tags.length > 0 && (
+        <div class="post-row-aside">
+          {tags.slice(0, 2).map((tag) => (
+            <span class="tag-chip">{tag}</span>
+          ))}
+        </div>
+      )}
+    </a>
+  ) : (
+    <a
+      href={url}
+      class:list={[
+        'story-card',
+        'post-card',
+        `tone-${visual.tone}`,
+        { 'story-card-featured': variant === 'featured', 'has-photo': Boolean(coverUrl) },
+      ]}
+      data-tags={tags.join('|')}
+    >
+      <CardVisual
+        pattern={visual.pattern}
+        tone={visual.tone}
+        coverUrl={coverUrl}
+        label={visualLabel}
+        indexLabel={indexLabel}
+        isPrivate={post.data.isPrivate}
+      />
+
+      <div class="story-card-body">
+        <div class="story-card-meta tabular">
+          <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
+          <span class="meta-sep" aria-hidden="true">/</span>
+          <span>{stats.minutes} 分钟阅读</span>
+          {showSection && <span class="badge badge-accent">{getSectionLabel(post.data.section)}</span>}
+          {post.data.isPrivate && <span class="badge badge-lock">私密</span>}
+        </div>
+
+        <h3 class="story-card-title">{post.data.title}</h3>
+
+        {showDesc && desc && <p class="story-card-desc">{desc}</p>}
+
+        <div class="story-card-foot">
+          <div class="story-card-tags">
+            {tags.length > 0 ? (
+              tags.slice(0, 3).map((tag) => <span class="tag-chip">{tag}</span>)
+            ) : (
+              <span class="story-card-words tabular">约 {stats.words} 字</span>
+            )}
+          </div>
+          <span class="story-card-more">阅读</span>
+        </div>
+      </div>
+    </a>
+  )
+}

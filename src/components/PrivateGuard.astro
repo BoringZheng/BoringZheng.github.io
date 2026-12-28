@@ -1,0 +1,98 @@
+---
+interface Props {
+  passwordHash: string;
+  slug: string;
+}
+
+const { passwordHash, slug } = Astro.props;
+const normalizedHash = passwordHash.trim().toLowerCase();
+---
+
+<div
+  class="private-guard-root"
+  data-password-hash={normalizedHash}
+  data-post-slug={slug}
+  data-pagefind-ignore
+>
+  <section class="private-card" data-private-prompt>
+    <h2>私密文章</h2>
+    <p>该文章已加密保护，输入原博客访问密码即可解锁阅读。</p>
+    <form class="private-form" data-private-form>
+      <input
+        type="password"
+        placeholder="输入访问密码"
+        autocomplete="current-password"
+        required
+        data-private-input
+      />
+      <button type="submit">解锁阅读</button>
+    </form>
+    <p class="private-error" data-private-error hidden>密码不正确，请重试。</p>
+  </section>
+
+  <div class="prose" data-private-content hidden>
+    <slot />
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector('.private-guard-root');
+    if (!root) return;
+
+    const expectedHash = (root.getAttribute('data-password-hash') || '').toLowerCase();
+    const slug = root.getAttribute('data-post-slug') || '';
+    const promptEl = root.querySelector('[data-private-prompt]');
+    const formEl = root.querySelector('[data-private-form]');
+    const inputEl = root.querySelector('[data-private-input]');
+    const errorEl = root.querySelector('[data-private-error]');
+    const contentEl = root.querySelector('[data-private-content]');
+    const tocEl = document.getElementById('article-toc');
+
+    const storageKey = `bz_private_unlocked_${expectedHash}`;
+
+    function unlock() {
+      if (promptEl) promptEl.hidden = true;
+      if (contentEl) contentEl.hidden = false;
+      if (tocEl) tocEl.hidden = false;
+    }
+
+    async function sha256Hex(text) {
+      const data = new TextEncoder().encode(text);
+      const buf = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(buf))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+
+    if (sessionStorage.getItem(storageKey) === '1' || sessionStorage.getItem(`private_${slug}`) === '1') {
+      unlock();
+      return;
+    }
+
+    formEl?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!inputEl) return;
+      const value = inputEl.value;
+      if (!value) return;
+
+      try {
+        const digest = await sha256Hex(value);
+        if (digest === expectedHash) {
+          sessionStorage.setItem(storageKey, '1');
+          sessionStorage.setItem(`private_${slug}`, '1');
+          if (errorEl) errorEl.hidden = true;
+          unlock();
+        } else if (errorEl) {
+          errorEl.hidden = false;
+          inputEl.select();
+        }
+      } catch {
+        if (errorEl) {
+          errorEl.textContent = '当前浏览器环境不支持 Web Crypto 校验（请使用 HTTPS 或 localhost 访问）。';
+          errorEl.hidden = false;
+        }
+      }
+    });
+  })();
+</script>

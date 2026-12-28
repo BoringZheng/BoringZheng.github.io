@@ -1,0 +1,119 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SECTION_META } from '../site.config';
+import { formatDate, getAllPosts, getPostUrl, getSectionLabel } from '../utils/posts';
+
+const posts = await getAllPosts();
+const meta = SECTION_META.archive;
+
+const byYear = new Map<string, typeof posts>();
+for (const post of posts) {
+  const year = String(post.data.pubDate.getFullYear());
+  const bucket = byYear.get(year) ?? [];
+  bucket.push(post);
+  byYear.set(year, bucket);
+}
+const years = Array.from(byYear.entries()).sort((a, b) => Number(b[0]) - Number(a[0]));
+
+const counts = {
+  all: posts.length,
+  research: posts.filter((p) => p.data.section === 'research').length,
+  life: posts.filter((p) => p.data.section === 'life').length,
+  archive: posts.filter((p) => p.data.section === 'archive').length,
+};
+---
+
+<BaseLayout title={meta.label} description={meta.description}>
+  <header class="section-banner section-banner-archive" data-pagefind-ignore>
+    <div class="section-banner-grid" aria-hidden="true"></div>
+    <div class="section-banner-glow" aria-hidden="true"></div>
+    <div class="section-banner-content">
+      <div>
+        <h1>{meta.label}</h1>
+        <p>{meta.description}</p>
+      </div>
+      <div class="section-banner-stats tabular">
+        <div>
+          <strong>{counts.all}</strong>
+          <span>全部归档</span>
+        </div>
+        <div>
+          <strong>{years.length}</strong>
+          <span>个年份</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="filter-bar" data-archive-filter data-pagefind-ignore>
+    <button type="button" class="filter-btn active" data-section="all">
+      全部 ({counts.all})
+    </button>
+    <button type="button" class="filter-btn" data-section="research">
+      研究 ({counts.research})
+    </button>
+    <button type="button" class="filter-btn" data-section="life">
+      生活 ({counts.life})
+    </button>
+    <button type="button" class="filter-btn" data-section="archive">
+      历史归档 ({counts.archive})
+    </button>
+  </div>
+
+  <div data-archive-list data-pagefind-ignore>
+    {
+      years.map(([year, items]) => (
+        <section class="archive-year" data-year-group>
+          <h2>
+            <span>{year}</span>
+            <span class="section-count tabular" data-year-count>{items.length} 篇</span>
+          </h2>
+          <ul class="archive-list">
+            {items.map((post) => (
+              <li data-section={post.data.section}>
+                <a href={getPostUrl(post)} class="archive-item">
+                  <time class="archive-date tabular" datetime={post.data.pubDate.toISOString()}>
+                    {formatDate(post.data.pubDate)}
+                  </time>
+                  <span class="badge archive-section">{getSectionLabel(post.data.section)}</span>
+                  <span class="archive-title">{post.data.title}</span>
+                  {post.data.isPrivate && <span class="badge badge-lock">私密</span>}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+  </div>
+
+  <script is:inline>
+    (() => {
+      const bar = document.querySelector('[data-archive-filter]');
+      const root = document.querySelector('[data-archive-list]');
+      if (!bar || !root) return;
+
+      bar.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-section]');
+        if (!btn) return;
+        const selected = btn.getAttribute('data-section');
+
+        for (const b of bar.querySelectorAll('button[data-section]')) {
+          b.classList.toggle('active', b === btn);
+        }
+
+        for (const group of root.querySelectorAll('[data-year-group]')) {
+          let visible = 0;
+          for (const li of group.querySelectorAll('li[data-section]')) {
+            const match = selected === 'all' || li.getAttribute('data-section') === selected;
+            li.style.display = match ? '' : 'none';
+            if (match) visible += 1;
+          }
+          group.style.display = visible > 0 ? '' : 'none';
+          const counter = group.querySelector('[data-year-count]');
+          if (counter) counter.textContent = `${visible} 篇`;
+        }
+      });
+    })();
+  </script>
+</BaseLayout>

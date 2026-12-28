@@ -1,0 +1,66 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { PROJECTS } from '../site.config';
+
+const statusLabel = {
+  active: '进行中',
+  research: '研究原型',
+  archived: '归档',
+} as const;
+---
+
+<BaseLayout title="项目" description="开源项目、研究原型与实验工具展示。">
+  <header class="section-banner section-banner-projects" data-pagefind-ignore>
+    <div class="section-banner-grid" aria-hidden="true"></div>
+    <div class="section-banner-glow" aria-hidden="true"></div>
+    <div class="section-banner-content">
+      <div>
+        <h1>项目</h1>
+        <p>
+          个人研究原型与开源工程项目。编辑 <code>src/site.config.ts</code> 中的 <code>PROJECTS</code> 即可替换。
+        </p>
+      </div>
+      <div class="section-banner-stats tabular">
+        <div>
+          <strong>{PROJECTS.length}</strong>
+          <span>个项目</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="projects-grid" data-pagefind-ignore>
+    {
+      PROJECTS.map((project) => (
+        <article class="project-card">
+          <div class="project-card-top">
+            <h3>{project.name}</h3>
+            <span class="badge">{statusLabel[project.status]}</span>
+          </div>
+          <p class="project-tagline">{project.tagline}</p>
+          <p class="project-desc">{project.description}</p>
+          <div class="post-card-tags">
+            {project.tags.map((tag) => (
+              <span class="tag-chip">{tag}</span>
+            ))}
+          </div>
+          <div class="project-footer">
+            <span class="tabular">{project.year}</span>
+            <div class="project-links">
+              {project.repoUrl && (
+                <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">
+                  源码
+                </a>
+              )}
+              {project.demoUrl && (
+                <a href={project.demoUrl} target="_blank" rel="noopener noreferrer">
+                  演示
+                </a>
+              )}
+            </div>
+          </div>
+        </article>
+      ))
+    }
+  </div>
+</BaseLayout>

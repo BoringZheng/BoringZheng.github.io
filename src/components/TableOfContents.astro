@@ -1,0 +1,123 @@
+---
+import type { MarkdownHeading } from 'astro';
+
+interface Props {
+  headings: MarkdownHeading[];
+  hiddenInitially?: boolean;
+}
+
+const { headings, hiddenInitially = false } = Astro.props;
+const tocItems = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const h2Items = tocItems.filter((h) => h.depth === 2);
+const alreadyNumbered =
+  h2Items.length > 0 &&
+  h2Items.filter((h) => /^\d+\s*[.、]/.test(h.text.trim())).length >= Math.ceil(h2Items.length / 2);
+
+let h2Counter = 0;
+const numberedItems = tocItems.map((heading) => {
+  if (heading.depth === 2) {
+    h2Counter += 1;
+    return {
+      ...heading,
+      chapterNum: String(h2Counter).padStart(2, '0'),
+      showNum: !alreadyNumbered,
+    };
+  }
+  return {
+    ...heading,
+    chapterNum: null,
+    showNum: false,
+  };
+});
+const totalChapters = h2Counter;
+---
+
+{
+  numberedItems.length > 0 && (
+    <aside
+      class="toc-aside"
+      id="article-toc"
+      aria-label="文章目录"
+      hidden={hiddenInitially}
+      data-pagefind-ignore
+    >
+      <div class="toc-head">
+        <p class="toc-title">章节目录</p>
+        {totalChapters > 0 && (
+          <span class="toc-progress tabular" id="toc-progress">
+            1 / {totalChapters}
+          </span>
+        )}
+      </div>
+      <ul class="toc-list">
+        {numberedItems.map((heading) => (
+          <li>
+            <a
+              href={`#${heading.slug}`}
+              class:list={['toc-link', { 'toc-depth-3': heading.depth === 3 }]}
+              data-toc-slug={heading.slug}
+              data-chapter-num={heading.chapterNum ?? ''}
+            >
+              {heading.showNum && heading.chapterNum && (
+                <span class="toc-num tabular">{heading.chapterNum}</span>
+              )}
+              <span>{heading.text}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  )
+}
+
+<script is:inline>
+  (() => {
+    const links = Array.from(document.querySelectorAll('.toc-link[data-toc-slug]'));
+    if (links.length === 0) return;
+
+    const progressEl = document.getElementById('toc-progress');
+    const totalChapters = links.filter((l) => l.getAttribute('data-chapter-num')).length;
+
+    const map = new Map();
+    for (const link of links) {
+      const slug = link.getAttribute('data-toc-slug');
+      const target = slug ? document.getElementById(slug) : null;
+      if (target) map.set(target, link);
+    }
+    if (map.size === 0) return;
+
+    let activeLink = links[0];
+    activeLink.classList.add('active');
+
+    function updateProgress(link) {
+      if (!progressEl || totalChapters === 0) return;
+      const idx = links.indexOf(link);
+      for (let i = idx; i >= 0; i--) {
+        const num = links[i].getAttribute('data-chapter-num');
+        if (num) {
+          progressEl.textContent = `${Number(num)} / ${totalChapters}`;
+          return;
+        }
+      }
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const link = map.get(entry.target);
+            if (link && link !== activeLink) {
+              activeLink?.classList.remove('active');
+              link.classList.add('active');
+              activeLink = link;
+              updateProgress(link);
+            }
+          }
+        }
+      },
+      { rootMargin: '-84px 0px -68% 0px', threshold: 0 }
+    );
+
+    for (const target of map.keys()) observer.observe(target);
+  })();
+</script>
